@@ -5,7 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,15 +14,17 @@ import java.util.function.Function;
 import java.util.function.LongSupplier;
 
 /**
- * Reads response messages from Redis, where Master-Data-Service keeps them ({@link MessageKeys}). One {@code HGETALL}
- * for the request's screen, a second one for COMMON when the screen does not have the code.
+ * Reads texts from Redis, where Master-Data-Service keeps them ({@link MessageKeys}): one {@code MGET} of
+ * {@code <text key>:<language>} for the client's languages and the default language, on the request's screen, then on
+ * COMMON when that screen has no text for the code.
  * <ul>
- *   <li>Every hash found is kept in memory for {@code cityglam.messages.cache-ttl} (default 1 minute), so Redis is
+ *   <li>Every text found is kept in memory for {@code cityglam.messages.cache-ttl} (default 1 minute), so Redis is
  *       NOT on the path of every API response; an edit published by Master-Data is visible within that time.</li>
  *   <li>When Redis cannot be reached, the last copy is used even if older; without one the message is the code itself
  *       (the request never fails because of a message).</li>
- *   <li>Only hashes that exist are remembered, and at most {@value #MAX_ENTRIES} of them: the screen comes from client
+ *   <li>Only texts that exist are remembered, and at most {@value #MAX_ENTRIES} of them: the screen comes from client
  *       headers, so made-up screens must not fill the memory.</li>
+ *   <li>The response status (1-4) is not stored: the response builder derives it from the HTTP status.</li>
  * </ul>
  */
 public class RedisMessageReader implements MessageReader {
@@ -31,10 +33,10 @@ public class RedisMessageReader implements MessageReader {
     private static final long WARN_EVERY_MILLIS = 60_000;
     static final int MAX_ENTRIES = 10_000;
 
-    private record Cached(Map<String, String> hash, long expiresAt) {
+    private record Cached(String value, long expiresAt) {
     }
 
-    private final Function<String, Map<String, String>> hashes;
+    private final Function<List<String>, List<String>> values;
     private final String prefix;
     private final long ttlMillis;
     private final LongSupplier clock;
@@ -42,11 +44,7 @@ public class RedisMessageReader implements MessageReader {
     private volatile long lastWarning;
 
     public RedisMessageReader(StringRedisTemplate redis, String prefix, Duration cacheTtl) {
-        this(key -> {
-            Map<String, String> hash = new HashMap<>();
-            redis.<String, String>opsForHash().entries(key).forEach(hash::put);
-            return hash;
-        }, prefix, cacheTtl, System::currentTimeMillis);
+        this(keys -> redis.opsForValue().multiGet(keys), prefix, cacheTtl, System::currentTimeMillis);
     }
 
     /** Without the in-memory copy (every lookup goes to Redis). */
@@ -54,14 +52,14 @@ public class RedisMessageReader implements MessageReader {
         this(redis, prefix, Duration.ZERO);
     }
 
-    /** For tests: any key -> hash lookup, no in-memory copy. */
-    public RedisMessageReader(Function<String, Map<String, String>> hashes, String prefix) {
-        this(hashes, prefix, Duration.ZERO, System::currentTimeMillis);
+    /** For tests: any keys -> values lookup (null for a missing key), no in-memory copy. */
+    public RedisMessageReader(Function<List<String>, List<String>> values, String prefix) {
+        this(values, prefix, Duration.ZERO, System::currentTimeMillis);
     }
 
-    /** For tests: any key -> hash lookup, with an in-memory copy and a clock. */
-    public RedisMessageReader(Function<String, Map<String, String>> hashes, String prefix, Duration cacheTtl, LongSupplier clock) {
-        this.hashes = hashes;
+    /** For tests: any keys -> values lookup, with an in-memory copy and a clock. */
+    public RedisMessageReader(Function<List<String>, List<String>> values, String prefix, Duration cacheTtl, LongSupplier clock) {
+        this.values = values;
         this.prefix = prefix;
         this.ttlMillis = cacheTtl == null ? 0 : cacheTtl.toMillis();
         this.clock = clock;
@@ -71,10 +69,16 @@ public class RedisMessageReader implements MessageReader {
     public ResolvedMessage resolve(String code, Screen screen, Locale locale, Object... args) {
         List<Screen> candidates = screen == null || screen.equals(Screen.COMMON) ? List.of(Screen.COMMON) : List.of(screen, Screen.COMMON);
         try {
+            String defaultLanguage = lookup(List.of(MessageKeys.defaultLanguage(prefix))).getFirst();
+            List<String> languages = MessageTexts.languages(locale, defaultLanguage);
             for (Screen candidate : candidates) {
-                Map<String, String> hash = lookup(MessageKeys.key(prefix, candidate, code));
-                if (hash != null && !hash.isEmpty()) {
-                    return MessageTexts.resolve(code, hash, locale, candidate.path(), args);
+                List<String> keys = languages.stream().map(language -> MessageKeys.text(prefix, candidate, code, language)).toList();
+                List<String> texts = lookup(keys);
+                for (int i = 0; i < keys.size(); i++) {
+                    String text = texts.get(i);
+                    if (text != null && !text.isBlank()) {
+                        return new ResolvedMessage(MessageTexts.fill(text, args), null, candidate.path() + " " + languages.get(i));
+                    }
                 }
             }
             return new ResolvedMessage(code, null, "no message key");
@@ -88,32 +92,69 @@ public class RedisMessageReader implements MessageReader {
         }
     }
 
-    private Map<String, String> lookup(String key) {
+    /** The values of these keys (null where missing), from the in-memory copy when fresh, else in one MGET. */
+    private List<String> lookup(List<String> keys) {
+        if (keys.isEmpty()) {
+            return List.of();
+        }
         if (ttlMillis <= 0) {
-            return hashes.apply(key);
+            return orNulls(values.apply(keys), keys.size());
         }
         long now = clock.getAsLong();
-        Cached cached = cache.get(key);
-        if (cached != null && cached.expiresAt() > now) {
-            return cached.hash();
+        List<String> result = new ArrayList<>(keys.size());
+        List<String> missing = new ArrayList<>();
+        for (String key : keys) {
+            Cached cached = cache.get(key);
+            result.add(cached != null && cached.expiresAt() > now ? cached.value() : null);
+            if (cached == null || cached.expiresAt() <= now) {
+                missing.add(key);
+            }
         }
-        Map<String, String> fresh;
+        if (missing.isEmpty()) {
+            return result;
+        }
+        List<String> fresh;
         try {
-            fresh = hashes.apply(key);
+            fresh = orNulls(values.apply(missing), missing.size());
         } catch (RuntimeException e) {
-            if (cached != null) {
-                return cached.hash();   // Redis down: an older copy beats a bare code
+            // Redis down: older copies beat bare codes
+            boolean any = false;
+            for (int i = 0; i < keys.size(); i++) {
+                Cached cached = cache.get(keys.get(i));
+                if (cached != null) {
+                    result.set(i, cached.value());
+                    any = true;
+                }
+            }
+            if (any) {
+                return result;
             }
             throw e;
         }
-        if (fresh != null && !fresh.isEmpty()) {
-            if (cache.size() >= MAX_ENTRIES) {
-                cache.clear();
+        for (int m = 0; m < missing.size(); m++) {
+            String key = missing.get(m);
+            String value = fresh.get(m);
+            if (value != null && !value.isBlank()) {
+                if (cache.size() >= MAX_ENTRIES) {
+                    cache.clear();
+                }
+                cache.put(key, new Cached(value, now + ttlMillis));
+            } else {
+                cache.remove(key);
             }
-            cache.put(key, new Cached(Map.copyOf(fresh), now + ttlMillis));
-        } else {
-            cache.remove(key);
+            result.set(keys.indexOf(key), value);
         }
-        return fresh;
+        return result;
+    }
+
+    private static List<String> orNulls(List<String> values, int size) {
+        if (values != null && values.size() == size) {
+            return values;
+        }
+        List<String> none = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            none.add(null);
+        }
+        return none;
     }
 }

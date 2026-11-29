@@ -1,43 +1,40 @@
 package com.city.glam.common.code;
 
+import com.city.glam.common.message.Screen;
+
 /**
- * Response codes shared by every service. Only the numbers live in Java: the text of each code, per screen and per
- * language, is a row in {@code orbit_master_content_key} / {@code orbit_master_translation} (mostly under the screen
- * ORBIT/COMMON/COMMON/COMMON). Service-specific codes live in the service ({@code AuthCodes}, {@code MasterDataCodes}).
- *
- * <p>Ranges: 0xxxx success, 1xxxx field validation, 2xxxx business rules, 3xxxx technical and security errors.
- * Field validation codes are written on the constraint itself: {@code @NotBlank(message = "10201")}.
+ * Response messages every service may answer before any screen's own code runs (framework, security and database
+ * errors), on the shared screen ORBIT/COMMON/COMMON/COMMON. Each has its own name and sentence; the API returns its
+ * key, e.g. {@code orbit:common:common:common:unauthorized}. A screen's own messages live in the service
+ * ({@code ApplicationCodes}, {@code AuthCodes} ...), on that screen.
  */
 public final class CommonCodes {
 
-    public static final String SUCCESS = "00001";
-    public static final String CREATED = "00002";
-    public static final String UPDATED = "00003";
-    public static final String DELETED = "00004";
-    public static final String FETCHED = "00005";
+    public static final ResponseCode SUCCESS = ResponseCode.success(Screen.COMMON, "success");
+    public static final ResponseCode CREATED = ResponseCode.success(Screen.COMMON, "created");
+    public static final ResponseCode UPDATED = ResponseCode.success(Screen.COMMON, "updated");
+    public static final ResponseCode DELETED = ResponseCode.success(Screen.COMMON, "deleted");
+    public static final ResponseCode FETCHED = ResponseCode.success(Screen.COMMON, "fetched");
 
     /** A constraint without its own code; message args: {0} field, {1} the validator's text. */
-    public static final String FIELD_INVALID = "10001";
-    public static final String MALFORMED_REQUEST = "10002";
+    public static final ResponseCode FIELD_INVALID = ResponseCode.field(Screen.COMMON, "field_invalid");
+    /** The body is not readable JSON, or a value has the wrong type. */
+    public static final ResponseCode MALFORMED_REQUEST = ResponseCode.field(Screen.COMMON, "malformed_request");
 
-    public static final String DATA_CONFLICT = "20004";
+    /** The database refused the change (a unique or foreign key rule). */
+    public static final ResponseCode DATA_CONFLICT = ResponseCode.rule(Screen.COMMON, "data_conflict");
 
-    public static final String INTERNAL_ERROR = "30001";
-    public static final String SERVICE_UNAVAILABLE = "30002";
-    public static final String UNAUTHORIZED = "30003";
-    public static final String ADMIN_LOGIN_REQUIRED = "30004";
-    public static final String FORBIDDEN = "30005";
-    public static final String ENDPOINT_NOT_FOUND = "30006";
-    public static final String METHOD_NOT_ALLOWED = "30007";
-    public static final String UNSUPPORTED_MEDIA_TYPE = "30008";
-    /** Request body over the limit (same code and text as the gateway's 413). */
-    public static final String PAYLOAD_TOO_LARGE = "30012";
+    public static final ResponseCode INTERNAL_ERROR = ResponseCode.error(Screen.COMMON, "internal_error");
+    public static final ResponseCode SERVICE_UNAVAILABLE = ResponseCode.error(Screen.COMMON, "service_unavailable");
+    public static final ResponseCode UNAUTHORIZED = ResponseCode.error(Screen.COMMON, "unauthorized");
+    public static final ResponseCode ADMIN_LOGIN_REQUIRED = ResponseCode.error(Screen.COMMON, "admin_login_required");
+    public static final ResponseCode FORBIDDEN = ResponseCode.error(Screen.COMMON, "forbidden");
+    public static final ResponseCode ENDPOINT_NOT_FOUND = ResponseCode.error(Screen.COMMON, "endpoint_not_found");
+    public static final ResponseCode METHOD_NOT_ALLOWED = ResponseCode.error(Screen.COMMON, "method_not_allowed");
+    public static final ResponseCode UNSUPPORTED_MEDIA_TYPE = ResponseCode.error(Screen.COMMON, "unsupported_media_type");
+    /** Request body over the limit (the same message as the gateway's 413). */
+    public static final ResponseCode PAYLOAD_TOO_LARGE = ResponseCode.error(Screen.COMMON, "payload_too_large");
 
     private CommonCodes() {
-    }
-
-    /** True for a 5-digit response code such as {@code "10203"}. */
-    public static boolean isCode(String value) {
-        return value != null && value.length() == 5 && value.chars().allMatch(Character::isDigit);
     }
 }
