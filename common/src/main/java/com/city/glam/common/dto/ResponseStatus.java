@@ -48,6 +48,7 @@ public enum ResponseStatus {
         throw new IllegalArgumentException("Unknown response status: " + value);
     }
 
+
     /** Status of a {@code orbit_master_content_type.code}; {@code null} for any other content type. */
     public static ResponseStatus fromContentType(String contentType) {
         if (contentType == null) {

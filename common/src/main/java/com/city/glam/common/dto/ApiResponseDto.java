@@ -10,10 +10,10 @@ import java.util.Objects;
  * Common envelope of every City Glam API response, successful or not.
  *
  * <pre>
- * { "status": 1, "httpStatus": 201, "code": "00002", "message": "Continent created", "data": {...}, "timestamp": "..." }
- * { "status": 4, "httpStatus": 409, "code": "20003", "message": "A continent with code AFRICA already exists", ... }
- * { "status": 3, "httpStatus": 400, "code": "10203", "message": "...",
- *   "error": { "fieldErrors": [ { "field": "code", "code": "10203", "message": "..." } ] } }
+ * { "status": 1, "httpStatus": 201, "code": "orbit:master_data:continent:continent_form:continent_created", "message": "Continent created", "data": {...}, "timestamp": "..." }
+ * { "status": 4, "httpStatus": 409, "code": "orbit:master_data:continent:continent_form:continent_already_exists", "message": "A continent with code AFRICA already exists", ... }
+ * { "status": 3, "httpStatus": 400, "code": "orbit:master_data:continent:continent_form:code_invalid", "message": "...",
+ *   "error": { "fieldErrors": [ { "field": "code", "code": "orbit:master_data:continent:continent_form:code_invalid", "message": "..." } ] } }
  * </pre>
  *
  * The message is never hard-coded: services build this record through {@code ApiResponses}, which reads the text of
@@ -29,7 +29,7 @@ public record ApiResponseDto<T>(
         @Schema(description = "HTTP status code", example = "200")
         int httpStatus,
 
-        @Schema(description = "Unique 5-digit response code (orbit_master_content_key.code)", example = "00001")
+        @Schema(description = "Key of the response message: application:module:page:component:name (its Redis key without cityglam:messages: and the language)", example = "orbit:settings:applications:application_list:application_in_use")
         String code,
 
         @Schema(description = "Text of the code in the client's language, from the database", example = "Request completed")

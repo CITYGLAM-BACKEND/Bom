@@ -1,5 +1,6 @@
 package com.city.glam.common.message;
 
+import com.city.glam.common.code.ResponseCode;
 import com.city.glam.common.dto.ResponseStatus;
 import org.junit.jupiter.api.Test;
 
@@ -26,71 +27,96 @@ class RedisMessagesTests {
     }
 
     private static final List<MessageRow> ROWS = List.of(
-            row(Screen.COMMON, "30003", "ERROR", "Authentication required", "en", "Authentication required"),
-            row(Screen.COMMON, "30003", "ERROR", "Authentication required", "pt", "Autenticação necessária"),
-            row(Screen.COMMON, "00002", "SUCCESS", "Record created", "en", "Record created"),
-            row(FORM, "00002", "SUCCESS", "Continent created", "pt", "Continente criado"),
-            row(FORM, "20003", "WARNING", "A continent with code {0} already exists", "en", "A continent with code {0} already exists"),
-            row(FORM, "20003", "WARNING", "A continent with code {0} already exists", "pt", "Já existe um continente com o código {0}"),
-            row(FORM, "20002", "WARNING", "Language {0} is not available", null, null),
-            row(FORM, "10203", "VALIDATION", null, null, null));
+            row(Screen.COMMON, "unauthorized", "ERROR", "Authentication required", "en", "Authentication required"),
+            row(Screen.COMMON, "unauthorized", "ERROR", "Authentication required", "pt", "Autenticação necessária"),
+            row(Screen.COMMON, "created", "SUCCESS", "Record created", "en", "Record created"),
+            row(FORM, "created", "SUCCESS", "Continent created", "pt", "Continente criado"),
+            row(FORM, "continent_already_exists", "WARNING", "A continent with code {0} already exists", "en", "A continent with code {0} already exists"),
+            row(FORM, "continent_already_exists", "WARNING", "A continent with code {0} already exists", "pt", "Já existe um continente com o código {0}"),
+            row(FORM, "language_not_available", "WARNING", "Language {0} is not available", null, null),
+            row(FORM, "code_invalid", "VALIDATION", null, null, null));
 
-    /** What Redis would hold after a publish. */
-    private static final Map<String, Map<String, String>> REDIS = new HashMap<>(new RedisMessagePublisher(null, P).toHashes(ROWS, "en"));
+    /** What Redis would hold after a publish: one plain string per text and language, plus the default language. */
+    private static final Map<String, String> REDIS = redis(new RedisMessagePublisher(null, P).toTexts(ROWS, "en"));
 
-    private static final MessageReader READER = new RedisMessageReader(key -> REDIS.getOrDefault(key, Map.of()), P);
+    private static Map<String, String> redis(Map<String, String> texts) {
+        Map<String, String> redis = new HashMap<>(texts);
+        redis.put(MessageKeys.defaultLanguage(P), "en");
+        return redis;
+    }
+
+    /** MGET over a map: the value of each key, null where missing. */
+    private static List<String> mget(Map<String, String> redis, List<String> keys) {
+        return keys.stream().map(redis::get).toList();
+    }
+
+    private static final MessageReader READER = new RedisMessageReader(keys -> mget(REDIS, keys), P);
 
     @Test
-    void publisherWritesOneHashPerScreenAndCode() {
-        assertThat(REDIS).containsKey("cityglam:messages:orbit:master_data:continent:continent_form:20003");
-        assertThat(REDIS.get("cityglam:messages:orbit:master_data:continent:continent_form:20003")).containsExactlyInAnyOrderEntriesOf(Map.of(
-                "type", "WARNING",
-                "default", "A continent with code {0} already exists",
-                "default-language", "en",
-                "lang:en", "A continent with code {0} already exists",
-                "lang:pt", "Já existe um continente com o código {0}"));
-        assertThat(REDIS).hasSize(6);
+    void publisherWritesOneStringPerTextAndLanguage() {
+        assertThat(REDIS).containsEntry("cityglam:messages:orbit:master_data:continent:continent_form:continent_already_exists:en",
+                "A continent with code {0} already exists");
+        assertThat(REDIS).containsEntry("cityglam:messages:orbit:master_data:continent:continent_form:continent_already_exists:pt",
+                "Já existe um continente com o código {0}");
+        // 20002 has no translation: its English default is kept under the default language
+        assertThat(REDIS).containsEntry("cityglam:messages:orbit:master_data:continent:continent_form:language_not_available:en", "Language {0} is not available");
+        // code_invalid has neither: no key
+        assertThat(REDIS.keySet()).noneMatch(k -> k.contains(":code_invalid"));
+        assertThat(REDIS).hasSize(9); // 8 texts + default language
+    }
+
+    @Test
+    void keysAreAllLowerCaseCodesIncluded() {
+        Screen list = new Screen("ORBIT", "SETTINGS", "APPLICATIONS", "APPLICATION_LIST");
+        assertThat(MessageKeys.key(P, list, "ENTER_NAMES")).isEqualTo("cityglam:messages:orbit:settings:applications:application_list:enter_names");
+        Map<String, String> texts = new RedisMessagePublisher(null, P)
+                .toTexts(List.of(row(list, "TITLE", "TITLE", "Applications", "pt", "Aplicações")), "en");
+        assertThat(texts).containsOnly(
+                Map.entry("cityglam:messages:orbit:settings:applications:application_list:title:pt", "Aplicações"),
+                Map.entry("cityglam:messages:orbit:settings:applications:application_list:title:en", "Applications"));
+        // A reader asking with the stored code (upper case) finds the same text
+        Map<String, String> redis = redis(texts);
+        assertThat(new RedisMessageReader(keys -> mget(redis, keys), P).resolve("TITLE", list, PT).text()).isEqualTo("Aplicações");
     }
 
     @Test
     void screenTextInTheClientsLanguageWithArguments() {
-        ResolvedMessage m = READER.resolve("20003", FORM, PT, "AFRICA");
+        ResolvedMessage m = READER.resolve("continent_already_exists", FORM, PT, "AFRICA");
         assertThat(m.text()).isEqualTo("Já existe um continente com o código AFRICA");
-        assertThat(m.status()).isEqualTo(ResponseStatus.CENTER_VALIDATION_ERROR);
+        // The status is not stored: the response builder derives it from the HTTP status
+        assertThat(m.status()).isNull();
     }
 
     @Test
     void regionalLanguageThenLanguageThenDefaultLanguage() {
-        assertThat(READER.resolve("20003", FORM, Locale.forLanguageTag("pt-BR"), "EU").text()).isEqualTo("Já existe um continente com o código EU");
-        assertThat(READER.resolve("20003", FORM, Locale.FRENCH, "EU").text()).isEqualTo("A continent with code EU already exists");
-        assertThat(READER.resolve("20003", FORM, null, "EU").text()).isEqualTo("A continent with code EU already exists");
+        assertThat(READER.resolve("continent_already_exists", FORM, Locale.forLanguageTag("pt-BR"), "EU").text()).isEqualTo("Já existe um continente com o código EU");
+        assertThat(READER.resolve("continent_already_exists", FORM, Locale.FRENCH, "EU").text()).isEqualTo("A continent with code EU already exists");
+        assertThat(READER.resolve("continent_already_exists", FORM, null, "EU").text()).isEqualTo("A continent with code EU already exists");
     }
 
     @Test
     void codeMissingOnTheScreenComesFromCommonAndNoScreenMeansCommon() {
-        assertThat(READER.resolve("30003", FORM, PT).text()).isEqualTo("Autenticação necessária");
-        assertThat(READER.resolve("00002", FORM, PT).text()).isEqualTo("Continente criado");
-        assertThat(READER.resolve("00002", null, PT).text()).isEqualTo("Record created");
+        assertThat(READER.resolve("unauthorized", FORM, PT).text()).isEqualTo("Autenticação necessária");
+        assertThat(READER.resolve("created", FORM, PT).text()).isEqualTo("Continente criado");
+        assertThat(READER.resolve("created", null, PT).text()).isEqualTo("Record created");
     }
 
     @Test
     void defaultValueThenTheCodeItself() {
-        assertThat(READER.resolve("20002", FORM, PT, "xx").text()).isEqualTo("Language xx is not available");
-        ResolvedMessage noText = READER.resolve("10203", FORM, PT);
-        assertThat(noText.text()).isEqualTo("10203");
-        assertThat(noText.status()).isEqualTo(ResponseStatus.FIELD_VALIDATION_ERROR);
-        ResolvedMessage unknown = READER.resolve("99999", FORM, PT);
-        assertThat(unknown.text()).isEqualTo("99999");
+        assertThat(READER.resolve("language_not_available", FORM, PT, "xx").text()).isEqualTo("Language xx is not available");
+        assertThat(READER.resolve("code_invalid", FORM, PT).text()).isEqualTo("code_invalid");
+        ResolvedMessage unknown = READER.resolve("no_such_message", FORM, PT);
+        assertThat(unknown.text()).isEqualTo("no_such_message");
         assertThat(unknown.status()).isNull();
     }
 
     @Test
     void redisDownMeansCodesOnly() {
-        MessageReader down = new RedisMessageReader(key -> {
+        MessageReader down = new RedisMessageReader(keys -> {
             throw new IllegalStateException("Connection refused");
         }, P);
-        ResolvedMessage m = down.resolve("30003", FORM, PT);
-        assertThat(m.text()).isEqualTo("30003");
+        ResolvedMessage m = down.resolve("unauthorized", FORM, PT);
+        assertThat(m.text()).isEqualTo("unauthorized");
         assertThat(m.status()).isNull();
     }
 
@@ -120,40 +146,56 @@ class RedisMessagesTests {
     }
 
     @Test
+    void aCodeIsItsScreenAndNameAndKeepsItsStatus() {
+        Screen applications = new Screen("ORBIT", "SETTINGS", "APPLICATIONS", "APPLICATION_LIST");
+        ResponseCode inUse = ResponseCode.rule(applications, "APPLICATION_IN_USE");
+        assertThat(inUse.key()).isEqualTo("orbit:settings:applications:application_list:application_in_use");
+        assertThat(inUse.status()).isEqualTo(ResponseStatus.CENTER_VALIDATION_ERROR);
+        assertThat(ResponseCode.success(applications, "application_saved").status()).isEqualTo(ResponseStatus.SUCCESS);
+        assertThat(ResponseCode.error(Screen.COMMON, "internal_error").key()).isEqualTo("orbit:common:common:common:internal_error");
+
+        ResponseCode field = ResponseCode.fieldKey("orbit:settings:applications:application_list:order_negative");
+        assertThat(field.key()).isEqualTo("orbit:settings:applications:application_list:order_negative");
+        assertThat(field.status()).isEqualTo(ResponseStatus.FIELD_VALIDATION_ERROR);
+        assertThat(ResponseCode.fieldKey("must not be blank")).isNull();
+        assertThat(ResponseCode.fieldKey("10302")).isNull();
+    }
+
+    @Test
     void readsRedisOncePerCacheTtlAndUsesTheLastCopyWhenRedisIsDown() {
         AtomicInteger lookups = new AtomicInteger();
         AtomicBoolean redisDown = new AtomicBoolean();
         AtomicLong now = new AtomicLong(1_000);
-        MessageReader cached = new RedisMessageReader(key -> {
+        MessageReader cached = new RedisMessageReader(keys -> {
             lookups.incrementAndGet();
             if (redisDown.get()) {
                 throw new IllegalStateException("connection refused");
             }
-            return REDIS.getOrDefault(key, Map.of());
+            return mget(REDIS, keys);
         }, P, Duration.ofSeconds(60), now::get);
 
-        String first = cached.resolve("20003", FORM, PT, "AFRICA").text();
+        String first = cached.resolve("continent_already_exists", FORM, PT, "AFRICA").text();
         int afterFirst = lookups.get();
-        assertThat(cached.resolve("20003", FORM, PT, "AFRICA").text()).isEqualTo(first);
+        assertThat(cached.resolve("continent_already_exists", FORM, PT, "AFRICA").text()).isEqualTo(first);
         assertThat(lookups.get()).as("served from memory").isEqualTo(afterFirst);
 
         now.addAndGet(61_000);
         redisDown.set(true);
-        assertThat(cached.resolve("20003", FORM, PT, "AFRICA").text()).as("older copy while Redis is down").isEqualTo(first);
+        assertThat(cached.resolve("continent_already_exists", FORM, PT, "AFRICA").text()).as("older copy while Redis is down").isEqualTo(first);
         assertThat(lookups.get()).isGreaterThan(afterFirst);
     }
 
     @Test
     void madeUpScreensAreNeverRemembered() {
         AtomicInteger lookups = new AtomicInteger();
-        MessageReader cached = new RedisMessageReader(key -> {
+        MessageReader cached = new RedisMessageReader(keys -> {
             lookups.incrementAndGet();
-            return Map.of();
+            return keys.stream().map(k -> (String) null).toList();
         }, P, Duration.ofSeconds(60), System::currentTimeMillis);
         Screen invented = new Screen("X", "Y", "Z", "W");
-        cached.resolve("20003", invented, PT);
-        cached.resolve("20003", invented, PT);
-        // Nothing found = nothing kept: every call asks Redis again (no memory growth from client headers)
-        assertThat(lookups.get()).isEqualTo(4);
+        cached.resolve("continent_already_exists", invented, PT);
+        cached.resolve("continent_already_exists", invented, PT);
+        // Nothing found = nothing kept: every call asks Redis again (default language, the screen, COMMON)
+        assertThat(lookups.get()).isEqualTo(6);
     }
 }
