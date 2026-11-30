@@ -11,12 +11,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The three Redis databases of City Glam, on the one Redis server ({@code spring.data.redis.*}: host, password,
+ * The Redis databases of City Glam, on the one Redis server ({@code spring.data.redis.*}: host, password,
  * timeouts are shared):
  * <ul>
  *     <li>{@link #session()}  database 0: session values</li>
  *     <li>{@link #uniqueIds()} database 1: unique ids (UUIDs and other unique values)</li>
  *     <li>{@link #messages()} database 2: response messages ({@code cityglam:messages:<application>:<module>:<page>:<component>:<code>, lower case})</li>
+ *     <li>{@link #menus()} database 3: menus (the aside menu tree per language)</li>
  * </ul>
  * Inject this bean and pick the database: {@code stores.uniqueIds().opsForValue().setIfAbsent(...)}. The numbers can be
  * changed with {@code cityglam.redis.databases.*}. Spring's default {@code StringRedisTemplate} stays on
@@ -29,12 +30,14 @@ public class RedisStores implements DisposableBean {
     private final StringRedisTemplate session;
     private final StringRedisTemplate uniqueIds;
     private final StringRedisTemplate messages;
+    private final StringRedisTemplate menus;
     private final List<LettuceConnectionFactory> ownFactories = new ArrayList<>();
 
     public RedisStores(LettuceConnectionFactory base, RedisDatabases databases) {
         this.session = template(base, databases.session());
         this.uniqueIds = template(base, databases.uniqueId());
         this.messages = template(base, databases.messages());
+        this.menus = template(base, databases.menus());
     }
 
     /** Database 0: session values. */
@@ -50,6 +53,11 @@ public class RedisStores implements DisposableBean {
     /** Database 2: response messages. */
     public StringRedisTemplate messages() {
         return messages;
+    }
+
+    /** Database 3: menus (the aside menu tree per language). */
+    public StringRedisTemplate menus() {
+        return menus;
     }
 
     /** Same server, client settings and password as the application's connection; only the database differs. */
