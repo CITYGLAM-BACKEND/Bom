@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Test sources stay on each developer's machine only: never committed (git add warns, IntelliJ shows them as ignored)
+**/src/test/
