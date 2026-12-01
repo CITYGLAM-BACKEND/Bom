@@ -4,9 +4,11 @@ import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -28,21 +30,30 @@ public class RedisMessagePublisher {
     }
 
     /**
-     * One pipelined round trip writes every text, then the keys that are gone are deleted (a few thousand texts are
-     * published in milliseconds by every Master-Data replica).
+     * Texts written per pipelined round trip. Every Redis command has the shared client time-out (REDIS_TIMEOUT, 1s by
+     * default): one pipeline with all ~3,000 texts could not finish inside it on a busy machine ("SET. Command timed out
+     * after 1 second(s)"), so the texts go in batches that each finish in a few milliseconds.
+     */
+    static final int BATCH_SIZE = 500;
+
+    /**
+     * Writes every text in pipelined batches of {@link #BATCH_SIZE}, then the default language, then deletes the keys
+     * that are gone (a few thousand texts are published in well under a second by every Master-Data replica).
      *
      * @return the number of text keys now in Redis
      */
     public int publish(Collection<MessageRow> rows, String defaultLanguage) {
         Map<String, String> texts = toTexts(rows, defaultLanguage);
         String language = defaultLanguage == null || defaultLanguage.isBlank() ? null : defaultLanguage.trim().toLowerCase(Locale.ROOT);
-        redis.executePipelined((RedisCallback<Object>) connection -> {
-            texts.forEach((key, value) -> connection.stringCommands().set(bytes(key), bytes(value)));
-            if (language != null) {
-                connection.stringCommands().set(bytes(MessageKeys.defaultLanguage(prefix)), bytes(language));
-            }
-            return null;
-        });
+        for (List<Map.Entry<String, String>> batch : batches(texts, BATCH_SIZE)) {
+            redis.executePipelined((RedisCallback<Object>) connection -> {
+                batch.forEach(text -> connection.stringCommands().set(bytes(text.getKey()), bytes(text.getValue())));
+                return null;
+            });
+        }
+        if (language != null) {
+            redis.opsForValue().set(MessageKeys.defaultLanguage(prefix), language);
+        }
         String index = MessageKeys.index(prefix);
         Set<String> previous = redis.opsForSet().members(index);
         if (previous != null) {
@@ -57,6 +68,23 @@ public class RedisMessagePublisher {
             redis.opsForSet().add(index, texts.keySet().toArray(String[]::new));
         }
         return texts.size();
+    }
+
+    /** The entries in order, split into lists of at most {@code size} (the last one may be shorter). */
+    static <K, V> List<List<Map.Entry<K, V>>> batches(Map<K, V> map, int size) {
+        List<List<Map.Entry<K, V>>> batches = new ArrayList<>();
+        List<Map.Entry<K, V>> batch = new ArrayList<>(size);
+        for (Map.Entry<K, V> entry : map.entrySet()) {
+            batch.add(entry);
+            if (batch.size() == size) {
+                batches.add(batch);
+                batch = new ArrayList<>(size);
+            }
+        }
+        if (!batch.isEmpty()) {
+            batches.add(batch);
+        }
+        return batches;
     }
 
     private static byte[] bytes(String value) {

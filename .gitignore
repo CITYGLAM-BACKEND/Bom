@@ -34,3 +34,14 @@ build/
 
 # Test sources stay on each developer's machine only: never committed (git add warns, IntelliJ shows them as ignored)
 **/src/test/
+
+# Local environment files and secrets: never committed (the PC keeps them in docker/.env, docker/secrets/ and
+# Config-Server/.env; the server generates its own on the server; Jenkins and Kubernetes inject them)
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+*.keystore
+/secrets/
