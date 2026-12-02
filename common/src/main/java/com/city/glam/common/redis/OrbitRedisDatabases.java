@@ -12,7 +12,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param menus    3: menus (the aside menu tree per language, kept by Master-Data-Service)
  */
 @ConfigurationProperties(prefix = "cityglam.redis.databases")
-public record RedisDatabases(
+public record OrbitRedisDatabases(
         @DefaultValue("0") int session,
         @DefaultValue("1") int uniqueId,
         @DefaultValue("2") int messages,

@@ -13,7 +13,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 @Schema(name = "ResponseStatus", type = "integer", allowableValues = {"1", "2", "3", "4"},
         description = "1 = success, 2 = error, 3 = field-level validation error, 4 = center-level validation message")
-public enum ResponseStatus {
+public enum OrbitResponseStatus {
 
     /** The request worked; {@code data} holds the payload. Content type SUCCESS. */
     SUCCESS(1),
@@ -29,7 +29,7 @@ public enum ResponseStatus {
 
     private final int value;
 
-    ResponseStatus(int value) {
+    OrbitResponseStatus(int value) {
         this.value = value;
     }
 
@@ -39,8 +39,8 @@ public enum ResponseStatus {
     }
 
     @JsonCreator
-    public static ResponseStatus of(int value) {
-        for (ResponseStatus status : values()) {
+    public static OrbitResponseStatus of(int value) {
+        for (OrbitResponseStatus status : values()) {
             if (status.value == value) {
                 return status;
             }
@@ -50,7 +50,7 @@ public enum ResponseStatus {
 
 
     /** Status of a {@code orbit_master_content_type.code}; {@code null} for any other content type. */
-    public static ResponseStatus fromContentType(String contentType) {
+    public static OrbitResponseStatus fromContentType(String contentType) {
         if (contentType == null) {
             return null;
         }
@@ -66,7 +66,7 @@ public enum ResponseStatus {
     /**
      * Status when the database gives none: 2xx = 1, field validation = 3, 401 / 403 / 5xx = 2, any other 4xx = 4.
      */
-    public static ResponseStatus derive(int httpStatus, boolean fieldValidation) {
+    public static OrbitResponseStatus derive(int httpStatus, boolean fieldValidation) {
         if (httpStatus >= 200 && httpStatus < 300) {
             return SUCCESS;
         }

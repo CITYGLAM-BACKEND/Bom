@@ -1,7 +1,7 @@
 package com.city.glam.common.code;
 
-import com.city.glam.common.dto.ResponseStatus;
-import com.city.glam.common.message.Screen;
+import com.city.glam.common.dto.OrbitResponseStatus;
+import com.city.glam.common.message.OrbitScreen;
 
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -23,12 +23,12 @@ import java.util.regex.Pattern;
  * @param name   the message's name (letters, digits and underscores, stored in lower case)
  * @param status the response status this message is answered with
  */
-public record ResponseCode(Screen screen, String name, ResponseStatus status) {
+public record OrbitResponseCode(OrbitScreen screen, String name, OrbitResponseStatus status) {
 
     private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_]+(:[A-Za-z0-9_]+){3}:[A-Za-z][A-Za-z0-9_]*");
 
-    public ResponseCode {
+    public OrbitResponseCode {
         if (screen == null || !screen.isComplete()) {
             throw new IllegalArgumentException("A response code needs a complete screen: " + screen);
         }
@@ -48,35 +48,35 @@ public record ResponseCode(Screen screen, String name, ResponseStatus status) {
     }
 
     /** A request that worked (status 1). */
-    public static ResponseCode success(Screen screen, String name) {
-        return new ResponseCode(screen, name, ResponseStatus.SUCCESS);
+    public static OrbitResponseCode success(OrbitScreen screen, String name) {
+        return new OrbitResponseCode(screen, name, OrbitResponseStatus.SUCCESS);
     }
 
     /** An invalid field or parameter (status 3). */
-    public static ResponseCode field(Screen screen, String name) {
-        return new ResponseCode(screen, name, ResponseStatus.FIELD_VALIDATION_ERROR);
+    public static OrbitResponseCode field(OrbitScreen screen, String name) {
+        return new OrbitResponseCode(screen, name, OrbitResponseStatus.FIELD_VALIDATION_ERROR);
     }
 
     /** A business rule or permission the request breaks (status 4). */
-    public static ResponseCode rule(Screen screen, String name) {
-        return new ResponseCode(screen, name, ResponseStatus.CENTER_VALIDATION_ERROR);
+    public static OrbitResponseCode rule(OrbitScreen screen, String name) {
+        return new OrbitResponseCode(screen, name, OrbitResponseStatus.CENTER_VALIDATION_ERROR);
     }
 
     /** A technical or security error (status 2). */
-    public static ResponseCode error(Screen screen, String name) {
-        return new ResponseCode(screen, name, ResponseStatus.ERROR);
+    public static OrbitResponseCode error(OrbitScreen screen, String name) {
+        return new OrbitResponseCode(screen, name, OrbitResponseStatus.ERROR);
     }
 
     /**
      * The field check a constraint names by its key string ({@code orbit:...:component:name}), or {@code null} when the
      * text is not such a key (a constraint without its own code).
      */
-    public static ResponseCode fieldKey(String key) {
+    public static OrbitResponseCode fieldKey(String key) {
         if (key == null || !KEY.matcher(key.trim()).matches()) {
             return null;
         }
         String[] parts = key.trim().split(":");
-        return field(new Screen(parts[0], parts[1], parts[2], parts[3]), parts[4]);
+        return field(new OrbitScreen(parts[0], parts[1], parts[2], parts[3]), parts[4]);
     }
 
     @Override

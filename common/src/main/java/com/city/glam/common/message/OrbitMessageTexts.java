@@ -6,11 +6,11 @@ import java.util.Locale;
 
 /**
  * The language order of a lookup and the filling of {0}, {1} ...: the client's language (e.g. {@code pt-BR}, then
- * {@code pt}), else the default language; each one is a key {@code <text key>:<language>} ({@link MessageKeys}).
+ * {@code pt}), else the default language; each one is a key {@code <text key>:<language>} ({@link OrbitMessageKeys}).
  */
-public final class MessageTexts {
+public final class OrbitMessageTexts {
 
-    private MessageTexts() {
+    private OrbitMessageTexts() {
     }
 
     /** Replaces {0}, {1} ... without MessageFormat, so texts may contain apostrophes and braces freely. */
