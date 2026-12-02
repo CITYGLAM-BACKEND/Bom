@@ -41,13 +41,13 @@ import java.util.regex.Pattern;
  * creates every table (version 1 of each folder, in order) and pass 2 applies the later versions of each folder,
  * so a change may reference any table.
  */
-public class TableWiseFlywayMigrationStrategy implements FlywayMigrationStrategy {
+public class OrbitTableWiseFlywayMigrationStrategy implements FlywayMigrationStrategy {
 
     static final String ROOT = "db/migration";
     static final String ORDER_FILE = ROOT + "/order.txt";
     static final String HISTORY_PREFIX = "flyway_";
 
-    private static final Logger log = LoggerFactory.getLogger(TableWiseFlywayMigrationStrategy.class);
+    private static final Logger log = LoggerFactory.getLogger(OrbitTableWiseFlywayMigrationStrategy.class);
 
     /** One line of order.txt. */
     record Folder(String name, int legacyVersion) {

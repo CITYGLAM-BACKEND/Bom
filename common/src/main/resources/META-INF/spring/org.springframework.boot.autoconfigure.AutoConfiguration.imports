@@ -1,3 +1,3 @@
-com.city.glam.common.redis.RedisStoresAutoConfiguration
-com.city.glam.common.message.MessagesAutoConfiguration
-com.city.glam.common.flyway.TableWiseFlywayAutoConfiguration
+com.city.glam.common.redis.OrbitRedisStoresAutoConfiguration
+com.city.glam.common.message.OrbitMessagesAutoConfiguration
+com.city.glam.common.flyway.OrbitTableWiseFlywayAutoConfiguration

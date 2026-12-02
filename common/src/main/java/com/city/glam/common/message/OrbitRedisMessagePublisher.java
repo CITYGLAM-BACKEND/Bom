@@ -14,17 +14,17 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Writes the texts to Redis database 2 ({@link MessageKeys}, {@code RedisStores.messages()}): one plain string per
+ * Writes the texts to Redis database 2 ({@link OrbitMessageKeys}, {@code RedisStores.messages()}): one plain string per
  * text and language, holding only the text. Used only by Master-Data-Service, which owns the text tables. New values
  * are written first and keys of rows that no longer exist are deleted after, so readers never see a gap while a publish
  * runs.
  */
-public class RedisMessagePublisher {
+public class OrbitRedisMessagePublisher {
 
     private final StringRedisTemplate redis;
     private final String prefix;
 
-    public RedisMessagePublisher(StringRedisTemplate redis, String prefix) {
+    public OrbitRedisMessagePublisher(StringRedisTemplate redis, String prefix) {
         this.redis = redis;
         this.prefix = prefix;
     }
@@ -42,7 +42,7 @@ public class RedisMessagePublisher {
      *
      * @return the number of text keys now in Redis
      */
-    public int publish(Collection<MessageRow> rows, String defaultLanguage) {
+    public int publish(Collection<OrbitMessageRow> rows, String defaultLanguage) {
         Map<String, String> texts = toTexts(rows, defaultLanguage);
         String language = defaultLanguage == null || defaultLanguage.isBlank() ? null : defaultLanguage.trim().toLowerCase(Locale.ROOT);
         for (List<Map.Entry<String, String>> batch : batches(texts, BATCH_SIZE)) {
@@ -52,9 +52,9 @@ public class RedisMessagePublisher {
             });
         }
         if (language != null) {
-            redis.opsForValue().set(MessageKeys.defaultLanguage(prefix), language);
+            redis.opsForValue().set(OrbitMessageKeys.defaultLanguage(prefix), language);
         }
-        String index = MessageKeys.index(prefix);
+        String index = OrbitMessageKeys.index(prefix);
         Set<String> previous = redis.opsForSet().members(index);
         if (previous != null) {
             Set<String> removed = new HashSet<>(previous);
@@ -95,19 +95,19 @@ public class RedisMessagePublisher {
      * Key -> text: one entry per screen, code and language that has a text. A text without a translation in the
      * default language gets its default value (English) there, so the fallback language always has it.
      */
-    public Map<String, String> toTexts(Collection<MessageRow> rows, String defaultLanguage) {
+    public Map<String, String> toTexts(Collection<OrbitMessageRow> rows, String defaultLanguage) {
         Map<String, String> texts = new LinkedHashMap<>();
         Map<String, String> defaults = new LinkedHashMap<>();
-        for (MessageRow row : rows) {
-            Screen screen = new Screen(row.application(), row.module(), row.page(), row.component());
+        for (OrbitMessageRow row : rows) {
+            OrbitScreen screen = new OrbitScreen(row.application(), row.module(), row.page(), row.component());
             if (!screen.isComplete() || row.code() == null || row.code().isBlank()) {
                 continue;
             }
             if (row.language() != null && row.text() != null && !row.text().isBlank()) {
-                texts.put(MessageKeys.text(prefix, screen, row.code(), row.language()), row.text());
+                texts.put(OrbitMessageKeys.text(prefix, screen, row.code(), row.language()), row.text());
             }
             if (row.defaultValue() != null && !row.defaultValue().isBlank() && defaultLanguage != null && !defaultLanguage.isBlank()) {
-                defaults.putIfAbsent(MessageKeys.text(prefix, screen, row.code(), defaultLanguage), row.defaultValue());
+                defaults.putIfAbsent(OrbitMessageKeys.text(prefix, screen, row.code(), defaultLanguage), row.defaultValue());
             }
         }
         defaults.forEach(texts::putIfAbsent);

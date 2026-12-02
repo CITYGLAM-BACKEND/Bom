@@ -21,10 +21,10 @@ import java.util.Objects;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(name = "ApiResponse", description = "Common envelope for successful and failed API responses")
-public record ApiResponseDto<T>(
+public record OrbitApiResponseDto<T>(
         @Schema(description = "1 = success, 2 = error, 3 = field-level validation error, 4 = center-level validation message",
                 example = "1", type = "integer", allowableValues = {"1", "2", "3", "4"})
-        ResponseStatus status,
+        OrbitResponseStatus status,
 
         @Schema(description = "HTTP status code", example = "200")
         int httpStatus,
@@ -39,19 +39,19 @@ public record ApiResponseDto<T>(
         T data,
 
         @Schema(description = "Error payload; present for field validation errors")
-        ApiErrorDto error,
+        OrbitApiErrorDto error,
 
         @Schema(description = "Time when the response was created (UTC)")
         Instant timestamp) {
 
-    public ApiResponseDto {
+    public OrbitApiResponseDto {
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(code, "code");
         Objects.requireNonNull(timestamp, "timestamp");
     }
 
-    public static <T> ApiResponseDto<T> of(ResponseStatus status, int httpStatus, String code, String message,
-                                           T data, ApiErrorDto error) {
-        return new ApiResponseDto<>(status, httpStatus, code, message, data, error, Instant.now());
+    public static <T> OrbitApiResponseDto<T> of(OrbitResponseStatus status, int httpStatus, String code, String message,
+                                           T data, OrbitApiErrorDto error) {
+        return new OrbitApiResponseDto<>(status, httpStatus, code, message, data, error, Instant.now());
     }
 }

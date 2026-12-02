@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 /** One invalid field of the request (status 3). */
 @Schema(name = "FieldError", description = "Validation error of one field")
-public record FieldErrorDto(
+public record OrbitFieldErrorDto(
         @Schema(description = "Field name as sent by the client", example = "username")
         String field,
 

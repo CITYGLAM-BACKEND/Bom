@@ -8,15 +8,15 @@ import java.util.List;
 /** Error payload of a failed response. Never contains stack traces, SQL or other internal details. */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 @Schema(name = "ApiError", description = "Error payload; present for failed responses that carry extra detail")
-public record ApiErrorDto(
+public record OrbitApiErrorDto(
         @Schema(description = "Invalid fields (status 3 only)")
-        List<FieldErrorDto> fieldErrors) {
+        List<OrbitFieldErrorDto> fieldErrors) {
 
-    public ApiErrorDto {
+    public OrbitApiErrorDto {
         fieldErrors = fieldErrors == null ? List.of() : List.copyOf(fieldErrors);
     }
 
-    public static ApiErrorDto ofFields(List<FieldErrorDto> fieldErrors) {
-        return new ApiErrorDto(fieldErrors);
+    public static OrbitApiErrorDto ofFields(List<OrbitFieldErrorDto> fieldErrors) {
+        return new OrbitApiErrorDto(fieldErrors);
     }
 }

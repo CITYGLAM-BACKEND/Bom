@@ -14,22 +14,22 @@ import java.util.List;
  * @param cron               when the export runs (Spring cron, seconds first); default every day at midnight
  * @param timezone           time zone of the cron
  * @param languages          language codes to export; empty = every ACTIVE language of orbit_master_languages
- * @param fallbackLanguage   language used by {@link MissingTranslationPolicy#FALLBACK}; empty = the default language
+ * @param fallbackLanguage   language used by {@link OrbitMissingTranslationPolicy#FALLBACK}; empty = the default language
  * @param missingTranslation what a file gets for a message without a translation in its language
  * @param filePrefix         file name = prefix + language + ".json"
  */
 @ConfigurationProperties(prefix = "cityglam.messages.export")
-public record MessageExportProperties(
+public record OrbitMessageExportProperties(
         @DefaultValue("false") boolean enabled,
         String outputDirectory,
         @DefaultValue("0 0 0 * * *") String cron,
         @DefaultValue("Asia/Kolkata") String timezone,
         @DefaultValue List<String> languages,
         String fallbackLanguage,
-        @DefaultValue("FALLBACK") MissingTranslationPolicy missingTranslation,
+        @DefaultValue("FALLBACK") OrbitMissingTranslationPolicy missingTranslation,
         @DefaultValue("msg_") String filePrefix) {
 
-    public MessageExportProperties {
+    public OrbitMessageExportProperties {
         languages = languages == null ? List.of() : List.copyOf(languages);
     }
 

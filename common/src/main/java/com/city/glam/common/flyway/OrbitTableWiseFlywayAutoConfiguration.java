@@ -11,16 +11,16 @@ import org.springframework.context.annotation.Bean;
 
 /**
  * Table-wise Flyway for every service that has a {@code db/migration/order.txt}: one folder and one history per
- * table (see {@link TableWiseFlywayMigrationStrategy}). A service without that file keeps plain Flyway.
+ * table (see {@link OrbitTableWiseFlywayMigrationStrategy}). A service without that file keeps plain Flyway.
  */
 @AutoConfiguration(before = FlywayAutoConfiguration.class)
 @ConditionalOnClass({Flyway.class, FlywayMigrationStrategy.class})
-@ConditionalOnResource(resources = "classpath:" + TableWiseFlywayMigrationStrategy.ORDER_FILE)
-public class TableWiseFlywayAutoConfiguration {
+@ConditionalOnResource(resources = "classpath:" + OrbitTableWiseFlywayMigrationStrategy.ORDER_FILE)
+public class OrbitTableWiseFlywayAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(FlywayMigrationStrategy.class)
     FlywayMigrationStrategy tableWiseFlywayMigrationStrategy() {
-        return new TableWiseFlywayMigrationStrategy();
+        return new OrbitTableWiseFlywayMigrationStrategy();
     }
 }

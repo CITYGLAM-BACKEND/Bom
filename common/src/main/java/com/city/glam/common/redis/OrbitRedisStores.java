@@ -23,9 +23,9 @@ import java.util.List;
  * changed with {@code cityglam.redis.databases.*}. Spring's default {@code StringRedisTemplate} stays on
  * {@code spring.data.redis.database} (0), which the gateway's rate limiter uses.
  */
-public class RedisStores implements DisposableBean {
+public class OrbitRedisStores implements DisposableBean {
 
-    private static final Logger log = LoggerFactory.getLogger(RedisStores.class);
+    private static final Logger log = LoggerFactory.getLogger(OrbitRedisStores.class);
 
     private final StringRedisTemplate session;
     private final StringRedisTemplate uniqueIds;
@@ -33,7 +33,7 @@ public class RedisStores implements DisposableBean {
     private final StringRedisTemplate menus;
     private final List<LettuceConnectionFactory> ownFactories = new ArrayList<>();
 
-    public RedisStores(LettuceConnectionFactory base, RedisDatabases databases) {
+    public OrbitRedisStores(LettuceConnectionFactory base, OrbitRedisDatabases databases) {
         this.session = template(base, databases.session());
         this.uniqueIds = template(base, databases.uniqueId());
         this.messages = template(base, databases.messages());

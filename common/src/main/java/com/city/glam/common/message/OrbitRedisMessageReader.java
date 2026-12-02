@@ -14,7 +14,7 @@ import java.util.function.Function;
 import java.util.function.LongSupplier;
 
 /**
- * Reads texts from Redis, where Master-Data-Service keeps them ({@link MessageKeys}): one {@code MGET} of
+ * Reads texts from Redis, where Master-Data-Service keeps them ({@link OrbitMessageKeys}): one {@code MGET} of
  * {@code <text key>:<language>} for the client's languages and the default language, on the request's screen, then on
  * COMMON when that screen has no text for the code.
  * <ul>
@@ -27,9 +27,9 @@ import java.util.function.LongSupplier;
  *   <li>The response status (1-4) is not stored: the response builder derives it from the HTTP status.</li>
  * </ul>
  */
-public class RedisMessageReader implements MessageReader {
+public class OrbitRedisMessageReader implements OrbitMessageReader {
 
-    private static final Logger log = LoggerFactory.getLogger(RedisMessageReader.class);
+    private static final Logger log = LoggerFactory.getLogger(OrbitRedisMessageReader.class);
     private static final long WARN_EVERY_MILLIS = 60_000;
     static final int MAX_ENTRIES = 10_000;
 
@@ -43,22 +43,22 @@ public class RedisMessageReader implements MessageReader {
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
     private volatile long lastWarning;
 
-    public RedisMessageReader(StringRedisTemplate redis, String prefix, Duration cacheTtl) {
+    public OrbitRedisMessageReader(StringRedisTemplate redis, String prefix, Duration cacheTtl) {
         this(keys -> redis.opsForValue().multiGet(keys), prefix, cacheTtl, System::currentTimeMillis);
     }
 
     /** Without the in-memory copy (every lookup goes to Redis). */
-    public RedisMessageReader(StringRedisTemplate redis, String prefix) {
+    public OrbitRedisMessageReader(StringRedisTemplate redis, String prefix) {
         this(redis, prefix, Duration.ZERO);
     }
 
     /** For tests: any keys -> values lookup (null for a missing key), no in-memory copy. */
-    public RedisMessageReader(Function<List<String>, List<String>> values, String prefix) {
+    public OrbitRedisMessageReader(Function<List<String>, List<String>> values, String prefix) {
         this(values, prefix, Duration.ZERO, System::currentTimeMillis);
     }
 
     /** For tests: any keys -> values lookup, with an in-memory copy and a clock. */
-    public RedisMessageReader(Function<List<String>, List<String>> values, String prefix, Duration cacheTtl, LongSupplier clock) {
+    public OrbitRedisMessageReader(Function<List<String>, List<String>> values, String prefix, Duration cacheTtl, LongSupplier clock) {
         this.values = values;
         this.prefix = prefix;
         this.ttlMillis = cacheTtl == null ? 0 : cacheTtl.toMillis();
@@ -66,29 +66,29 @@ public class RedisMessageReader implements MessageReader {
     }
 
     @Override
-    public ResolvedMessage resolve(String code, Screen screen, Locale locale, Object... args) {
-        List<Screen> candidates = screen == null || screen.equals(Screen.COMMON) ? List.of(Screen.COMMON) : List.of(screen, Screen.COMMON);
+    public OrbitResolvedMessage resolve(String code, OrbitScreen screen, Locale locale, Object... args) {
+        List<OrbitScreen> candidates = screen == null || screen.equals(OrbitScreen.COMMON) ? List.of(OrbitScreen.COMMON) : List.of(screen, OrbitScreen.COMMON);
         try {
-            String defaultLanguage = lookup(List.of(MessageKeys.defaultLanguage(prefix))).getFirst();
-            List<String> languages = MessageTexts.languages(locale, defaultLanguage);
-            for (Screen candidate : candidates) {
-                List<String> keys = languages.stream().map(language -> MessageKeys.text(prefix, candidate, code, language)).toList();
+            String defaultLanguage = lookup(List.of(OrbitMessageKeys.defaultLanguage(prefix))).getFirst();
+            List<String> languages = OrbitMessageTexts.languages(locale, defaultLanguage);
+            for (OrbitScreen candidate : candidates) {
+                List<String> keys = languages.stream().map(language -> OrbitMessageKeys.text(prefix, candidate, code, language)).toList();
                 List<String> texts = lookup(keys);
                 for (int i = 0; i < keys.size(); i++) {
                     String text = texts.get(i);
                     if (text != null && !text.isBlank()) {
-                        return new ResolvedMessage(MessageTexts.fill(text, args), null, candidate.path() + " " + languages.get(i));
+                        return new OrbitResolvedMessage(OrbitMessageTexts.fill(text, args), null, candidate.path() + " " + languages.get(i));
                     }
                 }
             }
-            return new ResolvedMessage(code, null, "no message key");
+            return new OrbitResolvedMessage(code, null, "no message key");
         } catch (RuntimeException e) {
             long now = System.currentTimeMillis();
             if (now - lastWarning > WARN_EVERY_MILLIS) {
                 lastWarning = now;
                 log.warn("Response messages: Redis unavailable, answering with codes only: {}", e.getMessage());
             }
-            return new ResolvedMessage(code, null, "redis unavailable");
+            return new OrbitResolvedMessage(code, null, "redis unavailable");
         }
     }
 

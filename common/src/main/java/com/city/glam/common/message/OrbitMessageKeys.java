@@ -15,11 +15,11 @@ import java.util.Locale;
  * </pre>
  * Look a text up with {@code redis-cli -n 2 GET "cityglam:messages:orbit:common:common:common:unauthorized:en"}.
  */
-public final class MessageKeys {
+public final class OrbitMessageKeys {
 
     public static final String DEFAULT_PREFIX = "cityglam:messages:";
 
-    private MessageKeys() {
+    private OrbitMessageKeys() {
     }
 
     /**
@@ -27,13 +27,13 @@ public final class MessageKeys {
      * component and code, all in lower case, separated by colons (MASTER_DATA stays master_data, TITLE becomes title)
      * - the same key the Content Keys screen shows. The texts are under this key plus {@code :<language>}.
      */
-    public static String key(String prefix, Screen screen, String code) {
+    public static String key(String prefix, OrbitScreen screen, String code) {
         return prefix + String.join(":", screen.application(), screen.module(), screen.page(), screen.component(), code.trim())
                 .toLowerCase(Locale.ROOT);
     }
 
     /** {@code cityglam:messages:orbit:settings:applications:application_list:title:pt}: the text in one language. */
-    public static String text(String prefix, Screen screen, String code, String language) {
+    public static String text(String prefix, OrbitScreen screen, String code, String language) {
         return key(prefix, screen, code) + ":" + language.trim().toLowerCase(Locale.ROOT);
     }
 

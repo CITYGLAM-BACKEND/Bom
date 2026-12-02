@@ -23,19 +23,19 @@ import java.util.UUID;
  * </ol>
  * A file whose content would not change is not touched.
  */
-public final class MessageJsonFiles {
+public final class OrbitMessageJsonFiles {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final TypeReference<Map<String, Map<String, String>>> CATALOG = new TypeReference<>() {
     };
 
-    private MessageJsonFiles() {
+    private OrbitMessageJsonFiles() {
     }
 
     /** Outcome for one file. */
     public enum Outcome { WRITTEN, UNCHANGED }
 
-    /** The catalog as pretty JSON text (keys in the catalog's order: sorted when it comes from {@link MessageCatalog}). */
+    /** The catalog as pretty JSON text (keys in the catalog's order: sorted when it comes from {@link OrbitMessageCatalog}). */
     public static String toJson(Map<String, Map<String, String>> catalog) {
         StringBuilder out = new StringBuilder("{");
         boolean firstModule = true;

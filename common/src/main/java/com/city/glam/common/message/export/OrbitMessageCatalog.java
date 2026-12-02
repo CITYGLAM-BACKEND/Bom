@@ -1,6 +1,6 @@
 package com.city.glam.common.message.export;
 
-import com.city.glam.common.message.MessageRow;
+import com.city.glam.common.message.OrbitMessageRow;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -22,25 +22,25 @@ import java.util.stream.Stream;
  * {@code orbit:master_data:continent:continent_form}).
  * Texts are copied as they are (placeholders {0}, {1} ... and any Unicode stay untouched). Keys and codes are sorted,
  * so the same data always gives the same file. Nothing is translated: a missing text follows the
- * {@link MissingTranslationPolicy}.
+ * {@link OrbitMissingTranslationPolicy}.
  */
-public final class MessageCatalog {
+public final class OrbitMessageCatalog {
 
     private static final Pattern CODE = Pattern.compile("\\d{5}");
 
-    private MessageCatalog() {
+    private OrbitMessageCatalog() {
     }
 
     /**
      * @param languages        the languages to build (one catalog each, same order)
-     * @param fallbackLanguage language for {@link MissingTranslationPolicy#FALLBACK}; may be null
+     * @param fallbackLanguage language for {@link OrbitMissingTranslationPolicy#FALLBACK}; may be null
      */
-    public static Result build(Collection<MessageRow> rows, List<String> languages, String fallbackLanguage,
-                               MissingTranslationPolicy policy) {
+    public static Result build(Collection<OrbitMessageRow> rows, List<String> languages, String fallbackLanguage,
+                               OrbitMissingTranslationPolicy policy) {
         // One entry per (module key, code): its default value and its texts per language
         Map<String, Map<String, Entry>> entries = new TreeMap<>();
         int invalid = 0;
-        for (MessageRow row : rows) {
+        for (OrbitMessageRow row : rows) {
             String moduleKey = moduleKey(row);
             if (moduleKey == null || row.code() == null || !CODE.matcher(row.code()).matches()) {
                 invalid++;
@@ -84,7 +84,7 @@ public final class MessageCatalog {
     }
 
     /** {@code orbit:auth:login:login_form} for ORBIT / AUTH / LOGIN / LOGIN_FORM; null when a part is missing. */
-    public static String moduleKey(MessageRow row) {
+    public static String moduleKey(OrbitMessageRow row) {
         List<String> parts = Stream.of(row.application(), row.module(), row.page(), row.component()).toList();
         if (parts.stream().anyMatch(p -> p == null || p.isBlank())) {
             return null;

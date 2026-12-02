@@ -1,6 +1,6 @@
 package com.city.glam.common.message;
 
-import com.city.glam.common.dto.ResponseStatus;
+import com.city.glam.common.dto.OrbitResponseStatus;
 
 /**
  * Text of a code for one request, and the status of the code's content type.
@@ -9,5 +9,5 @@ import com.city.glam.common.dto.ResponseStatus;
  * @param status from the content type of the key; {@code null} when the code has no row
  * @param source where the text came from, for logs and tests (e.g. {@code ORBIT/COMMON/COMMON/COMMON pt})
  */
-public record ResolvedMessage(String text, ResponseStatus status, String source) {
+public record OrbitResolvedMessage(String text, OrbitResponseStatus status, String source) {
 }
