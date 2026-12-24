@@ -93,6 +93,8 @@
 
         <!-- Guava security pin (see dependencyManagement) -->
         <guava.version>33.8.0-jre</guava.version>
+        <!-- Tomcat security pin (see dependencyManagement) -->
+        <tomcat-embed.version>11.0.29</tomcat-embed.version>
         <!-- Security pins of the Kafka client compression libraries (see dependencyManagement) -->
         <lz4-java.version>1.11.4</lz4-java.version>
         <snappy-java.version>1.1.10.9</snappy-java.version>
@@ -136,6 +138,13 @@
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
                 <version>${guava.version}</version>
+            </dependency>
+            <!-- Security pin: Tomcat 11.0.27 (Spring Boot 4.2.0) has a CRITICAL CVE (CVE-2026-118028, RewriteValve rules
+                 do not stop processing), found by the Trivy dependency scan; 11.0.29 is the fixed release. Listed first. -->
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-core</artifactId>
+                <version>${tomcat-embed.version}</version>
             </dependency>
             <!-- Security pins: compression libraries of the Kafka client (every business service). lz4-java 1.11.2 has a
                  HIGH arbitrary-code-execution CVE (CVE-2026-106451), snappy-java 1.1.10.7 two HIGH ones (CVE-2026-108106,
